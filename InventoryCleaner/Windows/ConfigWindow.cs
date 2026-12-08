@@ -115,7 +115,7 @@ namespace InventoryCleaner.Windows
         }
 
         /// <summary>
-        /// The XIV Hub theme, shared with every other plugin in the family, so a change here
+        /// The XivHub theme, shared with every other plugin in the family, so a change here
         /// reaches all of them.
         /// </summary>
         private static void DrawAppearance()

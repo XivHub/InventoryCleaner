@@ -36,7 +36,7 @@ namespace InventoryCleaner
         public Configuration Configuration { get; init; }
         public static Configuration C { get; private set; } = null!;
 
-        /// <summary>Shared across every XIV Hub plugin; see XivHubPluginKit/UI/THEME.md.</summary>
+        /// <summary>Shared across every XivHub plugin; see XivHubPluginKit/UI/THEME.md.</summary>
         public static HubThemeConfigService ThemeConfig { get; private set; } = null!;
 
         public WindowSystem WindowSystem = new("InventoryCleaner");

@@ -16,5 +16,5 @@ The build writes `InventoryCleaner.dll` and a packaged `latest.zip` under `Inven
 ## Publish
 
 Bump `<Version>` in `InventoryCleaner/InventoryCleaner.csproj` so Dalamud sees an update, then run `publish-plugin` from the repo
-root. It builds Release and replaces InventoryCleaner's entry in the XIV Hub `pluginmaster.json`, leaving the
+root. It builds Release and replaces InventoryCleaner's entry in the XivHub `pluginmaster.json`, leaving the
 other plugins alone.
