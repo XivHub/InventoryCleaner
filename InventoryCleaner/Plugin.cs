@@ -36,12 +36,8 @@ namespace InventoryCleaner
         public Configuration Configuration { get; init; }
         public static Configuration C { get; private set; } = null!;
 
-        /// <summary>Shared across every XivHub plugin; see XivHubPluginKit/UI/THEME.md.</summary>
-        public static HubThemeConfigService ThemeConfig { get; private set; } = null!;
-
         public WindowSystem WindowSystem = new("InventoryCleaner");
         private readonly MainWindow mainWindow;
-        private readonly ConfigWindow configWindow;
         private readonly AllowlistContextMenu allowlistContextMenu;
 
         internal MoveQueue MoveQueue { get; }
@@ -59,15 +55,11 @@ namespace InventoryCleaner
             this.Configuration.Initialize(PluginInterface);
             C = this.Configuration;
 
-            ThemeConfig = new HubThemeConfigService(
-                PluginInterface.GetPluginConfigDirectory(),
+            Hub.Init(PluginInterface.UiBuilder, PluginInterface.GetPluginConfigDirectory(),
                 (msg, ex) => Logger.Warning(ex, msg));
-            HubStyle.Init(ThemeConfig);
 
             mainWindow = new MainWindow(this, this.Configuration);
-            configWindow = new ConfigWindow(this.Configuration);
             WindowSystem.AddWindow(mainWindow);
-            WindowSystem.AddWindow(configWindow);
 
             this.MoveQueue = new MoveQueue();
             this.DiscardQueue = new DiscardQueue();
@@ -80,7 +72,7 @@ namespace InventoryCleaner
 
             PluginInterface.UiBuilder.Draw += DrawUI;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
-            PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
+            PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
             Framework.Update += OnFrameworkUpdate;
         }
 
@@ -88,14 +80,14 @@ namespace InventoryCleaner
         {
             PluginInterface.UiBuilder.Draw -= DrawUI;
             PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-            PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
+            PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
             Framework.Update -= OnFrameworkUpdate;
 
             allowlistContextMenu.Dispose();
 
             WindowSystem.RemoveAllWindows();
             mainWindow.Dispose();
-            configWindow.Dispose();
+            Hub.Dispose();
 
             CommandManager.RemoveHandler(commandName);
 
@@ -169,7 +161,8 @@ namespace InventoryCleaner
                || reason == DecisionReason.Kept_Allowlist;
 
         private void ToggleMainUi() => mainWindow.Toggle();
-        internal void ToggleConfigUi() => configWindow.Toggle();
+        private void OpenSettings() => mainWindow.OpenSettings();
+
         /// <summary>
         /// One wrap point for the whole plugin: no window class knows the theme
         /// exists, and the pop is guaranteed even if a window throws mid-draw —
@@ -178,9 +171,9 @@ namespace InventoryCleaner
         /// </summary>
         private void DrawUI()
         {
-            HubStyle.Push();
+            Hub.Theme.Push();
             try { WindowSystem.Draw(); }
-            finally { HubStyle.Pop(); }
+            finally { Hub.Theme.Pop(); }
         }
     }
 }

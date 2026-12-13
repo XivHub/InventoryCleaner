@@ -28,33 +28,36 @@ internal static class DiscardGrid
     /// <summary>
     /// Draws the grid of <paramref name="items"/> into the available content region, toggling
     /// membership in <paramref name="selection"/> on click. <paramref name="cellScale"/> is in text
-    /// line heights (clamped 2-8), so cells track the user's font size.
+    /// line heights (clamped 2-8), so cells track the user's font size. <paramref name="height"/> is the
+    /// scrolling region's height; negative leaves that much room under it.
     /// </summary>
     internal static void Draw(
         IReadOnlyList<InventoryItem> items,
         HashSet<(InventoryType Container, int Slot)> selection,
         float cellScale,
-        Vector2 size)
+        float height)
     {
-        using var child = ImRaii.Child("###InventoryCleanerDiscardGrid", size, true);
-        if (!child)
-            return;
-
+        using var scroll = Hub.Scroll("discardgrid", height);
         if (items.Count == 0)
         {
-            ImGui.TextDisabled("Nothing discardable: every gear item in your bags is equipped, in a gearset, or allowlisted.");
+            Hub.Text("Nothing discardable: every gear item in your bags is equipped, in a gearset, or allowlisted.", Hub.Tone.Muted);
             return;
         }
 
         var cell = ImGui.GetTextLineHeight() * Math.Clamp(cellScale, 2f, 8f);
-        var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + Gap) / (cell + Gap)));
+        var gap = Hub.Px(Gap);
+        var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + gap) / (cell + gap)));
+        var origin = ImGui.GetCursorScreenPos();
 
         for (var i = 0; i < items.Count; i++)
         {
-            if (i % perRow != 0)
-                ImGui.SameLine(0f, Gap);
+            ImGui.SetCursorScreenPos(origin + new Vector2(i % perRow, i / perRow) * (cell + gap));
             DrawCell(items[i], selection, cell);
         }
+
+        var rows = (items.Count + perRow - 1) / perRow;
+        ImGui.SetCursorScreenPos(origin + new Vector2(0f, rows * (cell + gap)));
+        ImGui.Dummy(Vector2.Zero);
     }
 
     private static void DrawCell(
@@ -84,7 +87,7 @@ internal static class DiscardGrid
         var dl = ImGui.GetWindowDrawList();
         var rarity = Sheets.RarityColorU32(item.ItemId);
 
-        dl.AddRectFilled(min, max, ImGui.GetColorU32(HubColors.Get("HubWindowBg")), SlotRounding, ImDrawFlags.None);
+        dl.AddRectFilled(min, max, Hub.U32(Hub.Palette.Window), SlotRounding, ImDrawFlags.None);
         dl.AddRectFilled(min, max, WithAlpha(rarity, 0.07f), SlotRounding, ImDrawFlags.None);
 
         var iconId = Sheets.IconId(item.ItemId);
@@ -105,7 +108,7 @@ internal static class DiscardGrid
         dl.AddRectFilled(
             ilvlPos - new Vector2(2f, 1f),
             ilvlPos + ilvlSize + new Vector2(2f, 1f),
-            ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.55f)),
+            Hub.U32(Hub.Alpha(Hub.Palette.Ground, 0.55f)),
             2f,
             ImDrawFlags.None);
         CellText(dl, ilvlPos, ilvl);
@@ -118,7 +121,7 @@ internal static class DiscardGrid
             dl.AddRectFilled(
                 bar,
                 new Vector2(min.X + (cell * 0.34f), max.Y - 1f),
-                ImGui.GetColorU32(Theme.Seals),
+                Hub.U32(ItemArt.Seals),
                 1f,
                 ImDrawFlags.None);
         }
@@ -126,51 +129,46 @@ internal static class DiscardGrid
         // Discarding a fully spiritbonded piece throws away the materia it would have yielded.
         if (item.Spiritbond >= 100)
         {
-            dl.AddCircleFilled(new Vector2(max.X - 6f, min.Y + 6f), 3.5f, ImGui.GetColorU32(Theme.Materia));
-            dl.AddCircle(new Vector2(max.X - 6f, min.Y + 6f), 3.5f, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.8f)), 0, 1f);
+            dl.AddCircleFilled(new Vector2(max.X - 6f, min.Y + 6f), 3.5f, Hub.U32(ItemArt.Materia));
+            dl.AddCircle(new Vector2(max.X - 6f, min.Y + 6f), 3.5f, Hub.U32(Hub.Alpha(Hub.Palette.Ground, 0.8f)), 0, 1f);
         }
 
         if (isSelected)
         {
-            dl.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Danger with { W = 0.35f }), SlotRounding, ImDrawFlags.None);
-            dl.AddRect(min, max, ImGui.GetColorU32(Theme.Danger), SlotRounding, ImDrawFlags.None, 2.5f);
+            dl.AddRectFilled(min, max, Hub.U32(Hub.Alpha(Hub.Palette.Bad, 0.35f)), SlotRounding, ImDrawFlags.None);
+            dl.AddRect(min, max, Hub.U32(Hub.Palette.Bad), SlotRounding, ImDrawFlags.None, 2.5f);
         }
         else if (hovered)
         {
-            dl.AddRect(min, max, ImGui.GetColorU32(HubStyle.Accent with { W = 0.65f }), SlotRounding, ImDrawFlags.None, 1.5f);
+            dl.AddRect(min, max, Hub.U32(Hub.Alpha(Hub.Palette.Gold, 0.65f)), SlotRounding, ImDrawFlags.None, 1.5f);
         }
         else
         {
             dl.AddRect(min, max, rarity, SlotRounding, ImDrawFlags.None, 2f);
         }
 
-        if (hovered)
+        if (Hub.TipDue())
             DrawTooltip(item, isSelected);
     }
 
     private static void DrawTooltip(InventoryItem item, bool isSelected)
     {
-        using var tooltip = ImRaii.Tooltip();
-
-        var rarity = Sheets.RarityColorU32(item.ItemId);
-        using (ImRaii.PushColor(ImGuiCol.Text, rarity))
-            ImGui.TextUnformatted($"{item.Name}{(item.IsHq ? " " : string.Empty)}");
-
-        ImGui.TextDisabled($"{RarityName(item.Rarity)} · ilvl {item.Ilvl} · {item.Slot}");
-        ImGui.TextDisabled($"{item.Container}:{item.SlotIndex}");
+        using var tooltip = Hub.TipBody();
+        ItemArt.RarityName(item);
+        Hub.Inline($"{RarityName(item.Rarity)} · ilvl {item.Ilvl} · {item.Slot}", Hub.Tone.Muted);
+        Hub.Inline($"{item.Container}:{item.SlotIndex}", Hub.Tone.Muted);
         if (item.CanTradeForSeals)
-            ImGui.TextColored(Theme.Seals, "Worth Grand Company seals — Expert Delivery beats the bin");
+            Hub.Inline("Worth Grand Company seals: Expert Delivery beats the bin.", Hub.Tone.Info);
         if (item.Spiritbond >= 100)
-            ImGui.TextColored(Theme.Materia, "Spiritbond 100% — extract materia first");
-
-        ImGui.Separator();
-        ImGui.TextDisabled(isSelected ? "Click to unselect" : "Click to mark for discard");
+            Hub.Inline("Spiritbond 100%: extract materia first.", Hub.Tone.Warn);
+        Hub.Divider();
+        Hub.Inline(isSelected ? "Click to unselect." : "Click to mark for discard.", Hub.Tone.Muted);
     }
 
     private static void CellText(ImDrawListPtr dl, Vector2 pos, string text)
     {
-        dl.AddText(pos + new Vector2(1f, 1f), ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.9f)), text);
-        dl.AddText(pos, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), text);
+        dl.AddText(pos + new Vector2(1f, 1f), Hub.U32(Hub.Alpha(Hub.Palette.Ground, 0.9f)), text);
+        dl.AddText(pos, Hub.U32(Hub.Palette.Text), text);
     }
 
     private static string RarityName(byte rarity) => rarity switch
