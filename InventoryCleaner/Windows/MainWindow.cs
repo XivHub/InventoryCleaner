@@ -207,7 +207,7 @@ namespace InventoryCleaner.Windows
             }
 
             using var card = Hub.Card("racks", padding: Hub.Space.Sm);
-            using var t = Hub.Table("racks", RackColumns, height: MathF.Max(Hub.Px(160), ImGui.GetContentRegionAvail().Y - FooterHeight));
+            using var t = Hub.Table("racks", RackColumns, height: Hub.FillHeight(160f, FooterHeight));
             if (!t.Open)
                 return;
 
@@ -307,7 +307,7 @@ namespace InventoryCleaner.Windows
         private void DrawPlanTable(IReadOnlyList<MovePlan> plans)
         {
             using var card = Hub.Card("plan", padding: Hub.Space.Sm);
-            using var t = Hub.Table("plan", PlanColumns, height: MathF.Max(Hub.Px(160), ImGui.GetContentRegionAvail().Y - FooterHeight));
+            using var t = Hub.Table("plan", PlanColumns, height: Hub.FillHeight(160f, FooterHeight));
             if (!t.Open)
                 return;
 
