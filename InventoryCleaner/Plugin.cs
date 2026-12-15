@@ -11,6 +11,8 @@ using InventoryCleaner.Game;
 using InventoryCleaner.Logic;
 using InventoryCleaner.Windows;
 using XivHubPluginKit;
+using DiscardQueue = XivHubPluginKit.Inventory.DiscardQueue;
+using DiscardTarget = XivHubPluginKit.Inventory.DiscardTarget;
 using XivHubPluginKit.UI;
 
 namespace InventoryCleaner
@@ -42,6 +44,21 @@ namespace InventoryCleaner
 
         internal MoveQueue MoveQueue { get; }
         internal DiscardQueue DiscardQueue { get; }
+
+        /// <summary>The items of the discard run in flight, by slot, for the protection check on each.</summary>
+        private readonly Dictionary<(FFXIVClientStructs.FFXIV.Client.Game.InventoryType, int), Models.InventoryItem> discardSource = new();
+
+        /// <summary>
+        /// Discards <paramref name="items"/> through the kit queue. Each is re-checked against
+        /// <see cref="Logic.ItemProtection"/> on the frame its discard is issued.
+        /// </summary>
+        internal void StartDiscard(IReadOnlyList<Models.InventoryItem> items)
+        {
+            this.discardSource.Clear();
+            foreach (var item in items)
+                this.discardSource[(item.Container, item.SlotIndex)] = item;
+            this.DiscardQueue.Enqueue(items.Select(i => new DiscardTarget(i.Container, i.SlotIndex, i.ItemId, i.Quantity, i.Name)));
+        }
         internal List<MovePlan>? PendingPreview { get; set; }
         internal bool pendingReverse;
 
@@ -62,7 +79,11 @@ namespace InventoryCleaner
             WindowSystem.AddWindow(mainWindow);
 
             this.MoveQueue = new MoveQueue();
-            this.DiscardQueue = new DiscardQueue();
+            this.DiscardQueue = new DiscardQueue(
+                t => this.discardSource.TryGetValue((t.Container, t.Slot), out var item)
+                     && Logic.ItemProtection.IsProtected(item, out var reason) ? reason : null,
+                () => C.DiscardConfirmDelayMs,
+                "[InventoryCleaner]");
             this.allowlistContextMenu = new AllowlistContextMenu(this.Configuration);
 
             CommandManager.AddHandler(commandName, new CommandInfo(OnCommand)

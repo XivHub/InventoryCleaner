@@ -43,6 +43,9 @@ internal sealed class InventoryItem
     /// <summary>Spiritbond percent (0-100) from <c>GameInventoryItem.SpiritbondOrCollectability</c>.</summary>
     public readonly byte Spiritbond;
 
+    /// <summary>Stack size when read.</summary>
+    public readonly int Quantity;
+
     /// <summary>
     /// Whether a Grand Company will take this piece in Expert Delivery for seals. Uncommon (green)
     /// and rare (blue) gear qualifies; common (white) does not, and is the only tier with no better
@@ -60,7 +63,8 @@ internal sealed class InventoryItem
         string name,
         byte rarity,
         bool isHq,
-        byte spiritbond)
+        byte spiritbond,
+        int quantity)
     {
         this.ItemId = itemId;
         this.Slot = slot;
@@ -72,6 +76,7 @@ internal sealed class InventoryItem
         this.Rarity = rarity;
         this.IsHq = isHq;
         this.Spiritbond = spiritbond;
+        this.Quantity = quantity;
     }
 
     /// <summary>
@@ -104,7 +109,8 @@ internal sealed class InventoryItem
             name,
             rarity,
             isHq,
-            spiritbond);
+            spiritbond,
+            (int)ptr->Quantity);
     }
 
     /// <summary>
@@ -137,6 +143,7 @@ internal sealed class InventoryItem
             view.Name,
             rarity,
             view.IsHq,
-            view.Spiritbond);
+            view.Spiritbond,
+            (int)view.Qty);
     }
 }

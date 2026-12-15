@@ -45,7 +45,7 @@ namespace InventoryCleaner.Windows
             {
                 var handled = dq.Done + dq.Failed + dq.Skipped;
                 var total = handled + dq.Pending;
-                DrawRun("discard", dq.Current, total > 0 ? (float)handled / total : 0f, $"{handled} of {total} handled", dq.Abort);
+                DrawRun("discard", dq.Current is { } c ? discardCandidates.FirstOrDefault(i => i.Container == c.Container && i.SlotIndex == c.Slot) : null, total > 0 ? (float)handled / total : 0f, $"{handled} of {total} handled", dq.Abort);
             }
             else if (discardSummary != null)
                 DrawDiscardDone();
@@ -195,7 +195,7 @@ namespace InventoryCleaner.Windows
             if (selected.Count == 0)
                 return;
 
-            plugin.DiscardQueue.Enqueue(selected);
+            plugin.StartDiscard(selected);
             discardRunActive = true;
             discardSummary = null;
         }
